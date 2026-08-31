@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app/theme.dart';
 import '../widgets/sidebar.dart';
+import 'login_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -12,9 +14,60 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int selectedIndex = 0;
+  String userName = '';
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUserName();
+  }
+
+  Future<void> _loadUserName() async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedName = prefs.getString('user_name');
+
+    if (mounted) {
+      setState(() {
+        userName = savedName ?? '';
+        _isLoading = false;
+      });
+    }
+  }
+
+  void _setUserName(String name) {
+    setState(() {
+      userName = name;
+    });
+  }
+
+  void _logout() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('user_name');
+    if (mounted) {
+      setState(() {
+        userName = '';
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (_isLoading) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: const Center(
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
+
+    if (userName.isEmpty) {
+      return LoginScreen(
+        onUserNameSet: _setUserName,
+      );
+    }
+
     return Scaffold(
       body: Row(
         children: [
@@ -37,9 +90,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
                   const SizedBox(height: 36),
 
-                  const Text(
-                    'Good morning, Bijay 👋',
-                    style: TextStyle(
+                  Text(
+                    'Good morning, $userName 👋',
+                    style: const TextStyle(
                       fontSize: 32,
                       fontWeight: FontWeight.w700,
                       color: AppColors.dark,
@@ -101,6 +154,61 @@ class _HomeScreenState extends State<HomeScreen> {
             Icons.notifications_none_rounded,
             color: AppColors.dark,
           ),
+        ),
+
+        const SizedBox(width: 16),
+
+        PopupMenuButton<String>(
+          child: Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(
+              Icons.account_circle_rounded,
+              color: AppColors.primary,
+            ),
+          ),
+          onSelected: (value) {
+            if (value == 'logout') {
+              _logout();
+            }
+          },
+          itemBuilder: (context) => [
+            const PopupMenuItem<String>(
+              value: 'profile',
+              child: Row(
+                children: [
+                  Icon(Icons.person_rounded, size: 18),
+                  SizedBox(width: 12),
+                  Text('Profile'),
+                ],
+              ),
+            ),
+            const PopupMenuItem<String>(
+              value: 'settings',
+              child: Row(
+                children: [
+                  Icon(Icons.settings_rounded, size: 18),
+                  SizedBox(width: 12),
+                  Text('Settings'),
+                ],
+              ),
+            ),
+            const PopupMenuDivider(),
+            const PopupMenuItem<String>(
+              value: 'logout',
+              child: Row(
+                children: [
+                  Icon(Icons.logout_rounded, size: 18, color: AppColors.dangerText),
+                  SizedBox(width: 12),
+                  Text('Logout', style: TextStyle(color: AppColors.dangerText)),
+                ],
+              ),
+            ),
+          ],
         ),
       ],
     );
