@@ -73,15 +73,21 @@ logger = get_logger(__name__)
 load_dotenv()
 
 # Watched directories - load from .env or use defaults
+# Defaults to common macOS user directories; customize via WATCH_DIRECTORIES env var
 WATCH_DIRECTORIES = [
     d.strip()
     for d in (
         os.getenv(
             "WATCH_DIRECTORIES",
-            "/Users/bijayayer/Downloads,/Users/bijayayer/Documents,/Users/bijayayer/Desktop"
+            "~/Downloads,~/Documents,~/Desktop"
         ).split(",")
     )
     if d.strip()
+]
+
+# Expand ~ to user home directory
+WATCH_DIRECTORIES = [
+    os.path.expanduser(d) for d in WATCH_DIRECTORIES
 ]
 
 WATCHER_DEBOUNCE_SECONDS = float(
@@ -1584,21 +1590,4 @@ def sync_all():
         "directories": WATCH_DIRECTORIES,
         "results": results,
         "errors": errors,
-    }
-
-
-# ==========================================================
-# SCAN TEST
-# ==========================================================
-
-@app.get("/scan-test")
-def scan_test():
-
-    files = scan_directory(
-        "/Users/bijayayer/Documents"
-    )
-
-    return {
-        "count": len(files),
-        "files": files[:5],
     }
