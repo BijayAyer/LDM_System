@@ -979,6 +979,15 @@ def open_file_endpoint(request: FilePathRequest):
 
     file_path = request.file_path
 
+    # Validate path format and safety
+    try:
+        validate_file_path(file_path)
+    except Exception as e:
+        return {
+            "success": False,
+            "error": str(e),
+        }
+
     if not os.path.isfile(file_path):
         return {
             "success": False,
@@ -1012,6 +1021,15 @@ def delete_file_endpoint(request: FilePathRequest):
     """
 
     file_path = request.file_path
+
+    # Validate path format and safety
+    try:
+        validate_file_path(file_path)
+    except Exception as e:
+        return {
+            "success": False,
+            "error": str(e),
+        }
 
     if not os.path.isfile(file_path):
         return {
@@ -1274,6 +1292,16 @@ def folder_contents(path: str):
 @app.post("/folders")
 def create_folder_endpoint(request: CreateFolderRequest):
 
+    # Validate paths
+    try:
+        validate_folder_path(request.parent_path)
+        validate_file_name(request.folder_name)
+    except Exception as e:
+        return {
+            "success": False,
+            "error": str(e),
+        }
+
     try:
         result = create_folder(
             request.parent_path,
@@ -1303,6 +1331,15 @@ def create_folder_endpoint(request: CreateFolderRequest):
 
 @app.delete("/folders")
 def delete_folder_endpoint(request: FolderPathRequest):
+
+    # Validate path
+    try:
+        validate_folder_path(request.folder_path)
+    except Exception as e:
+        return {
+            "success": False,
+            "error": str(e),
+        }
 
     try:
         result = delete_folder(request.folder_path)
