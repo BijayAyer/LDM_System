@@ -36,6 +36,10 @@ from backend.services.database_service import (
     get_all_files,
     index_folder,
 )
+from backend.services.cache_service import (
+    cache_get_or_compute,
+    cache_clear,
+)
 
 from backend.services.file_service import (
     scan_directory,
@@ -755,25 +759,20 @@ def dashboard_stats():
     indexed_count = count_indexed_files()
 
     # ------------------------------------------------------
-    # Duplicate groups
+    # Duplicate groups (cached for 5 minutes)
     # ------------------------------------------------------
 
-    duplicate_result = (
-        find_duplicate_files_tool()
+    def _compute_duplicates():
+        result = find_duplicate_files_tool()
+        if result.get("success"):
+            return int(result.get("total_duplicate_groups_found", 0))
+        return 0
+
+    duplicate_groups = cache_get_or_compute(
+        "dashboard_duplicate_groups",
+        _compute_duplicates,
+        ttl=300  # 5 minute cache
     )
-
-    if duplicate_result.get("success"):
-
-        duplicate_groups = int(
-            duplicate_result.get(
-                "total_duplicate_groups_found",
-                0,
-            )
-        )
-
-    else:
-
-        duplicate_groups = 0
 
     # ------------------------------------------------------
     # RAG vectors
