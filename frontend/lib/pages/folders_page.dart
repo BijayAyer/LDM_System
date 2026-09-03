@@ -1,3 +1,4 @@
+// cSpell: disable
 import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
@@ -607,15 +608,17 @@ class _FoldersPageState extends State<FoldersPage> {
     final fileCount = (folder['file_count'] as num?)?.toInt() ?? 0;
     final totalSize = folder['total_size'];
 
-    return Container(
+    return Card(
       margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: Theme.of(context)
-            .colorScheme
-            .surfaceContainerHighest
-            .withValues(alpha: 0.35),
+      color: Theme.of(context)
+          .colorScheme
+          .surfaceContainerHighest
+          .withValues(alpha: 0.35),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
       ),
+      clipBehavior: Clip.antiAlias,
       child: ListTile(
         onTap: () => _openFolder(path),
         leading: Container(

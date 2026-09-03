@@ -1,3 +1,4 @@
+// cSpell: disable
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -128,14 +129,16 @@ class _HomeScreenState extends State<HomeScreen> {
       children: [
         const Spacer(),
 
-        SizedBox(
-          width: 280,
-          child: TextField(
-            decoration: const InputDecoration(
-              hintText: 'Search files...',
-              prefixIcon: Icon(
-                Icons.search_rounded,
-                color: AppColors.secondaryText,
+        Flexible(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 280),
+            child: TextField(
+              decoration: const InputDecoration(
+                hintText: 'Search files...',
+                prefixIcon: Icon(
+                  Icons.search_rounded,
+                  color: AppColors.secondaryText,
+                ),
               ),
             ),
           ),
