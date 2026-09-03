@@ -991,6 +991,7 @@ class _FoldersPageState extends State<FoldersPage> {
         message: _search.isEmpty
             ? 'Index a directory to see folders here.'
             : 'Try a different search term.',
+ 
       );
     } else {
       body = ListView.builder(
