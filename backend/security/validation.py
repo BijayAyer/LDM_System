@@ -28,19 +28,51 @@ DANGEROUS_PATTERNS = {
 }
 
 
-def validate_file_path(file_path: str, allow_nonexistent: bool = False) -> Path:
+def get_allowed_roots() -> list[Path]:
+    """Get resolved allowed root directories from environment or defaults."""
+    raw = os.getenv("WATCH_DIRECTORIES", "~/Downloads,~/Documents,~/Desktop")
+    roots = []
+    for d in raw.split(","):
+        d = d.strip()
+        if d:
+            roots.append(Path(os.path.expanduser(d)).resolve())
+    return roots
+
+
+def is_path_in_allowed_roots(path: Path, allowed_roots: Optional[list[Path]] = None) -> bool:
+    """Check if resolved path is contained within any of the allowed root directories."""
+    if allowed_roots is None:
+        allowed_roots = get_allowed_roots()
+
+    resolved = path.resolve()
+    for root in allowed_roots:
+        try:
+            # Check if path is equal to or a subpath of root
+            if resolved == root or resolved.is_relative_to(root):
+                return True
+        except (ValueError, AttributeError):
+            pass
+    return False
+
+
+def validate_file_path(
+    file_path: str,
+    allow_nonexistent: bool = False,
+    enforce_containment: bool = True,
+) -> Path:
     """
-    Validate and normalize a file path.
+    Validate, sanitize, and verify boundary containment for a file path.
 
     Args:
         file_path: Path to validate
         allow_nonexistent: If True, allow non-existent paths
+        enforce_containment: If True, verify path is inside allowed root directories
 
     Returns:
-        Validated Path object
+        Validated and resolved Path object
 
     Raises:
-        HTTPException: If path is invalid or dangerous
+        HTTPException: If path is invalid, dangerous, outside sandbox, or not found
     """
     if not file_path:
         raise HTTPException(
@@ -72,8 +104,14 @@ def validate_file_path(file_path: str, allow_nonexistent: bool = False) -> Path:
             detail="Invalid file path",
         )
 
-    # Ensure path is within allowed directories (optional)
-    # This prevents directory traversal attacks
+    # Enforce boundary containment to prevent arbitrary file reading/deletion
+    if enforce_containment and not is_path_in_allowed_roots(path):
+        logger.warning(f"Boundary violation attempt: {path} is outside allowed roots")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: Path is outside watched directories",
+        )
+
     if not allow_nonexistent and not path.exists():
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

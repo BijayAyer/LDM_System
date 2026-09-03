@@ -72,14 +72,72 @@ logger = get_logger(__name__)
 
 load_dotenv()
 
+# ==========================================================
+# CONFIGURATION VALIDATION ON STARTUP
+# ==========================================================
+
+def validate_configuration():
+    """Validate critical configuration on startup."""
+    errors = []
+    warnings = []
+
+    # Check watch directories
+    watch_dirs_env = os.getenv("WATCH_DIRECTORIES", "")
+    if not watch_dirs_env:
+        watch_dirs = [
+            os.path.expanduser(d) for d in [
+                "~/Downloads",
+                "~/Documents",
+                "~/Desktop"
+            ]
+        ]
+        warnings.append(
+            "WATCH_DIRECTORIES not set. Using defaults: "
+            f"{', '.join(watch_dirs)}"
+        )
+    else:
+        watch_dirs = [
+            os.path.expanduser(d.strip())
+            for d in watch_dirs_env.split(",")
+            if d.strip()
+        ]
+
+        # Validate each directory exists and is accessible
+        for directory in watch_dirs:
+            if not os.path.exists(directory):
+                errors.append(
+                    f"Watch directory does not exist: {directory}"
+                )
+            elif not os.path.isdir(directory):
+                errors.append(
+                    f"Watch path is not a directory: {directory}"
+                )
+            elif not os.access(directory, os.R_OK):
+                errors.append(
+                    f"Watch directory is not readable: {directory}"
+                )
+
+    # Check LM Studio configuration
+    lm_studio_url = os.getenv("LM_STUDIO_BASE_URL", "http://localhost:1234/v1")
+
+    # Return results
+    return {
+        "watch_directories": watch_dirs,
+        "lm_studio_url": lm_studio_url,
+        "errors": errors,
+        "warnings": warnings,
+    }
+
+
 # Watched directories - load from .env or use defaults
-# Defaults to common macOS user directories; customize via WATCH_DIRECTORIES env var
 WATCH_DIRECTORIES = [
     d.strip()
     for d in (
         os.getenv(
             "WATCH_DIRECTORIES",
-            "~/Downloads,~/Documents,~/Desktop"
+            f"{os.path.expanduser('~/Downloads')},"
+            f"{os.path.expanduser('~/Documents')},"
+            f"{os.path.expanduser('~/Desktop')}"
         ).split(",")
     )
     if d.strip()
@@ -171,6 +229,28 @@ def start_watcher_background():
 async def lifespan(app: FastAPI):
 
     logger.info("Starting Local Directory Management System...")
+
+    # ------------------------------------------------------
+    # CONFIGURATION VALIDATION
+    # ------------------------------------------------------
+
+    config_result = validate_configuration()
+
+    if config_result["errors"]:
+        logger.error("Configuration validation failed:")
+        for error in config_result["errors"]:
+            logger.error(f"  ✗ {error}")
+        raise RuntimeError(
+            "Configuration validation failed. "
+            "Please check your environment variables."
+        )
+
+    for warning in config_result["warnings"]:
+        logger.warning(f"  ⚠ {warning}")
+
+    logger.info(f"Configuration valid. Watching {len(WATCH_DIRECTORIES)} directories:")
+    for directory in WATCH_DIRECTORIES:
+        logger.info(f"  • {directory}")
 
     # ------------------------------------------------------
     # DATABASE
@@ -358,7 +438,7 @@ class ConversationIdRequest(BaseModel):
 
 
 # ==========================================================
-# HOME
+# HEALTH & STATUS
 # ==========================================================
 
 @app.get("/")
@@ -366,6 +446,60 @@ def home():
     return {
         "message":
             "Local Directory Management System API is running."
+    }
+
+
+@app.get("/health")
+def health():
+    """
+    Health check endpoint for monitoring and orchestration.
+    Returns detailed status of all subsystems.
+    """
+    try:
+        # Check database
+        db_ok = count_indexed_files() is not None
+    except Exception:
+        db_ok = False
+
+    # Check RAG
+    try:
+        rag_stats = rag_service.stats()
+        rag_ok = rag_stats is not None
+    except Exception:
+        rag_ok = False
+
+    # Check LM Studio
+    try:
+        llm_health = qa.health()
+        llm_ok = llm_health.get("reachable", False)
+    except Exception:
+        llm_ok = False
+
+    overall_ok = db_ok and rag_ok
+
+    return {
+        "status": "healthy" if overall_ok else "degraded",
+        "timestamp": time(),
+        "components": {
+            "database": "ok" if db_ok else "error",
+            "rag": "ok" if rag_ok else "error",
+            "llm": "ok" if llm_ok else "error",
+        },
+        "watch_directories": len(WATCH_DIRECTORIES),
+    }
+
+
+@app.get("/config/status")
+def config_status():
+    """
+    Returns current configuration (safe to expose).
+    Useful for multi-user debugging.
+    """
+    return {
+        "watch_directories": WATCH_DIRECTORIES,
+        "watcher_debounce_seconds": WATCHER_DEBOUNCE_SECONDS,
+        "indexed_files": count_indexed_files(),
+        "rate_limit_per_minute": RATE_LIMIT_PER_MINUTE,
     }
 
 
