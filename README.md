@@ -49,7 +49,8 @@ A powerful, AI-powered local file management system with semantic search, duplic
 
 ### 1. Clone/Download the Project
 ```bash
-cd /Users/bijayayer/Downloads/LDM_System
+git clone <your-repo-url>
+cd LDM_System
 ```
 
 ### 2. Create Virtual Environment
@@ -134,10 +135,10 @@ uvicorn backend.main:app --reload
 # LM Studio Configuration
 LM_STUDIO_BASE_URL=http://localhost:1234/v1
 LM_STUDIO_API_KEY=lm-studio
-MODEL_NAME=qwen3-vl-8b-instruct
+MODEL_NAME=<your-model-name>
 
 # Watched Directories (comma-separated)
-WATCH_DIRECTORIES=/Users/bijayayer/Downloads,/Users/bijayayer/Documents,/Users/bijayayer/Desktop
+WATCH_DIRECTORIES=/path/to/watch1,/path/to/watch2
 
 # Watcher Debounce (seconds)
 WATCHER_DEBOUNCE_SECONDS=2.0
@@ -167,7 +168,7 @@ RATE_LIMIT_PER_MINUTE = 60          # Rate limiting
 ```bash
 curl -X POST http://localhost:8000/folders/index \
   -H "Content-Type: application/json" \
-  -d '{"directory_path": "/Users/bijayayer/Downloads"}'
+  -d '{"directory_path": "/path/to/directory"}'
 ```
 
 #### 2. Search Files
@@ -227,13 +228,13 @@ GET /files?search=&extension=&sort_by=modified_at&sort_order=desc&page=1&page_si
   "total_pages": 3,
   "files": [
     {
-      "path": "/Users/bijayayer/Downloads/document.pdf",
+      "path": "/path/to/document.pdf",
       "name": "document.pdf",
       "extension": ".pdf",
       "size": 1024000,
       "created_at": 1693526400,
       "modified_at": 1693526500,
-      "parent": "/Users/bijayayer/Downloads"
+      "parent": "/path/to/directory"
     }
   ]
 }
@@ -485,7 +486,7 @@ echo $LM_STUDIO_API_KEY
 
 2. Verify permissions:
    ```bash
-   ls -la /Users/bijayayer/Downloads  # Should be readable
+   ls -la /path/to/watched/directory  # Should be readable
    ```
 
 3. Check debounce delay:
