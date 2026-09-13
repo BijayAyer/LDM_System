@@ -275,37 +275,26 @@ class RAGService:
         the way to rebuild the store after an extraction fix.
         """
 
-        from backend.database.database import (
-            get_connection
-        )
+        from backend.database.database import get_connection
 
-        connection = get_connection()
-        cursor = connection.cursor()
+        with get_connection() as connection:
+            cursor = connection.cursor()
 
-        query = """
-            SELECT path, extension
-            FROM files
-            WHERE LOWER(extension)
-            IN ('.pdf', '.docx', '.txt', '.md')
-            ORDER BY path
-        """
+            query = """
+                SELECT path, extension
+                FROM files
+                WHERE LOWER(extension)
+                IN ('.pdf', '.docx', '.txt', '.md')
+                ORDER BY path
+            """
 
-        if limit is not None:
+            if limit is not None:
+                query += " LIMIT ?"
+                cursor.execute(query, (limit,))
+            else:
+                cursor.execute(query)
 
-            query += " LIMIT ?"
-
-            cursor.execute(
-                query,
-                (limit,),
-            )
-
-        else:
-
-            cursor.execute(query)
-
-        rows = cursor.fetchall()
-
-        connection.close()
+            rows = cursor.fetchall()
 
         indexed_files = 0
         indexed_chunks = 0

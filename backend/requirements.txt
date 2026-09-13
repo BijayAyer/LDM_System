@@ -1,0 +1,15 @@
+faiss-cpu>=1.15.0
+fastapi>=0.140.11
+openai>=2.49.0
+pillow>=10.0.0
+pymupdf>=1.24.0
+pypdf>=6.16.1
+pytesseract>=0.3.13
+python-docx>=1.2.0
+python-dotenv>=1.2.2
+sentence-transformers>=5.7.0
+slowapi>=0.1.9
+strands-agents>=1.50.2
+strands-agents-tools>=0.8.5
+uvicorn>=0.51.0
+watchdog>=6.0.0

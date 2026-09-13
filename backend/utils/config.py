@@ -74,18 +74,13 @@ DEFAULT_PAGE_SIZE = 50
 # Default: 500 MB
 MAX_FILE_SIZE = 500 * 1024 * 1024
 
-# Supported document extensions
+# Supported document extensions (for RAG indexing)
 SUPPORTED_EXTENSIONS = {
     ".pdf",
     ".docx",
-    ".doc",
     ".txt",
     ".md",
     ".markdown",
-    ".rtf",
-    ".jpg",
-    ".jpeg",
-    ".png",
 }
 
 # ==========================================================

@@ -1,7 +1,7 @@
 [project]
 name = "ldm-system"
 version = "0.1.0"
-description = "Add your description here"
+description = "Local Directory Management System — Intelligent File Indexing & AI Search"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -18,6 +18,8 @@ dependencies = [
     "slowapi>=0.1.9",
     "strands-agents>=1.50.2",
     "strands-agents-tools>=0.8.5",
+    "httpx>=0.27.0",
+    "pytest>=8.0.0",
     "uvicorn>=0.51.0",
     "watchdog>=6.0.0",
 ]

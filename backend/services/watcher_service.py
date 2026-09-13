@@ -312,10 +312,8 @@ class LDMFileWatcher(FileSystemEventHandler):
 
             self.timer = None
 
-        print(
-            "[LDM WATCHER] "
-            "Filesystem changes settled. "
-            "Synchronizing..."
+        logger.info(
+            "Filesystem changes settled. Synchronizing..."
         )
 
         try:

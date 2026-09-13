@@ -22,9 +22,9 @@ ALLOWED_EXTENSIONS = {
     ".js", ".ts", ".jsx", ".tsx", ".java", ".cpp", ".c", ".h",
 }
 
-# Dangerous path patterns to block
+# Dangerous path patterns to block (command injection and null byte attempts)
 DANGEROUS_PATTERNS = {
-    "..", "~", "$", "`", ";", "|", "&", "<", ">", "\0",
+    "..", "`", ";", "|", "&", "<", ">", "\0",
 }
 
 

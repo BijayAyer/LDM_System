@@ -34,23 +34,14 @@ _lock = threading.Lock()
 # In-memory conversation cache
 _conversations: dict[str, list[dict]] = {}
 
-# SQLite connection pool (lazy-initialized)
-_db_connection = None
-
-
-def _get_db_connection():
-    """Get or create SQLite connection for conversation storage."""
-    global _db_connection
-    if _db_connection is None:
-        from backend.database.db import get_db_connection
-        _db_connection = get_db_connection()
-    return _db_connection
+from backend.database.database import get_connection
 
 
 def _init_conversations_table():
     """Create conversations table if it doesn't exist."""
+    conn = None
     try:
-        conn = _get_db_connection()
+        conn = get_connection()
         cursor = conn.cursor()
 
         cursor.execute("""
@@ -64,15 +55,19 @@ def _init_conversations_table():
 
         conn.commit()
 
-    except Exception as e:
+    except Exception:
         # Table may already exist, silently fail
         pass
+    finally:
+        if conn:
+            conn.close()
 
 
 def _load_from_db(conversation_id: str) -> Optional[list[dict]]:
     """Load conversation history from SQLite."""
+    conn = None
     try:
-        conn = _get_db_connection()
+        conn = get_connection()
         cursor = conn.cursor()
 
         cursor.execute(
@@ -88,12 +83,16 @@ def _load_from_db(conversation_id: str) -> Optional[list[dict]]:
 
     except Exception:
         return None
+    finally:
+        if conn:
+            conn.close()
 
 
 def _save_to_db(conversation_id: str, turns: list[dict]) -> None:
     """Save conversation history to SQLite."""
+    conn = None
     try:
-        conn = _get_db_connection()
+        conn = get_connection()
         cursor = conn.cursor()
 
         turns_json = json.dumps(turns)
@@ -111,6 +110,9 @@ def _save_to_db(conversation_id: str, turns: list[dict]) -> None:
     except Exception:
         # Silently fail if persistence fails
         pass
+    finally:
+        if conn:
+            conn.close()
 
 
 def get_history(conversation_id: str) -> list[dict]:
@@ -184,8 +186,9 @@ def clear_history(conversation_id: str) -> bool:
             del _conversations[conversation_id]
 
         # Clear from SQLite
+        conn = None
         try:
-            conn = _get_db_connection()
+            conn = get_connection()
             cursor = conn.cursor()
             cursor.execute(
                 "DELETE FROM conversations WHERE id = ?",
@@ -196,7 +199,11 @@ def clear_history(conversation_id: str) -> bool:
 
         except Exception:
             return had_memory
+        finally:
+            if conn:
+                conn.close()
 
 
 # Initialize conversations table on module import
 _init_conversations_table()
+

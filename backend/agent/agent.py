@@ -14,6 +14,7 @@ from backend.agent.tools import (
     search_files_by_name_tool,
     search_files_by_extension_tool,
     search_folders_by_name_tool,
+    search_exact_file_tool,
     open_file_tool,
     open_folder_tool,
     delete_file_tool,
@@ -41,46 +42,20 @@ from backend.agent.tools import (
 load_dotenv()
 
 
-# ============================================================
-# VALIDATE CONFIGURATION
-# ============================================================
+from backend.utils.llm_config import get_llm_provider_config
 
-def _validate_env_config():
-    """Validate that required environment variables are set."""
-    required_vars = {
-        "LM_STUDIO_API_KEY": os.getenv("LM_STUDIO_API_KEY"),
-        "LM_STUDIO_BASE_URL": os.getenv("LM_STUDIO_BASE_URL"),
-        "MODEL_NAME": os.getenv("MODEL_NAME"),
-    }
-
-    missing = [k for k, v in required_vars.items() if not v]
-
-    if missing:
-        raise ValueError(
-            f"Missing required environment variables: {', '.join(missing)}. "
-            f"Please check your .env file."
-        )
-
-
-try:
-    _validate_env_config()
-except ValueError as e:
-    print(f"[LDM AGENT] Configuration Error: {e}")
-    raise
-
+_llm_config = get_llm_provider_config()
 
 # ============================================================
-# CREATE LM STUDIO MODEL
+# CREATE OPENAI-COMPATIBLE MODEL (Cloud or Local LM Studio)
 # ============================================================
 
 model = OpenAIModel(
     client_args={
-        "api_key": os.getenv("LM_STUDIO_API_KEY"),
-        "base_url": os.getenv("LM_STUDIO_BASE_URL"),
+        "api_key": _llm_config["api_key"],
+        "base_url": _llm_config["base_url"],
     },
-
-    model_id=os.getenv("MODEL_NAME"),
-
+    model_id=_llm_config["model_name"],
     params={
         "temperature": 0.2,
         "max_tokens": 2048,
@@ -100,6 +75,7 @@ AGENT_TOOLS = [
     search_files_by_name_tool,
     search_files_by_extension_tool,
     search_folders_by_name_tool,
+    search_exact_file_tool,
 
     open_file_tool,
     open_folder_tool,

@@ -59,27 +59,18 @@ def _env(*names: str, default: str = "") -> str:
     return default
 
 
-BASE_URL = _env(
-    "LM_STUDIO_BASE_URL",
-    "LM_STUDIO_API_BASE_URL",
-    default="http://127.0.0.1:1234/v1",
-)
+from backend.utils.llm_config import get_llm_provider_config
 
-API_KEY = _env(
-    "LM_STUDIO_API_KEY",
-    default="lm-studio",
-)
+_llm_config = get_llm_provider_config()
 
-CONFIGURED_MODEL = _env(
-    "MODEL_NAME",
-    "LM_STUDIO_MODEL_NAME",
-    default="qwen3-vl-8b-instruct",
-)
+BASE_URL = _llm_config["base_url"]
+API_KEY = _llm_config["api_key"]
+CONFIGURED_MODEL = _llm_config["model_name"]
+MODEL_NAME = CONFIGURED_MODEL
 
 REQUEST_TIMEOUT_SECONDS = float(
-    _env("LM_STUDIO_TIMEOUT", default="180")
+    os.getenv("LM_STUDIO_TIMEOUT", "180")
 )
-
 
 client = OpenAI(
     api_key=API_KEY,
@@ -87,9 +78,6 @@ client = OpenAI(
     timeout=REQUEST_TIMEOUT_SECONDS,
     max_retries=1,
 )
-
-# Kept for backwards compatibility with existing imports.
-MODEL_NAME = CONFIGURED_MODEL
 
 
 # =========================================================
@@ -100,13 +88,18 @@ _model_lock = threading.Lock()
 _resolved_model: str | None = None
 
 
+from backend.utils import get_logger
+
+logger = get_logger(__name__)
+
+
 def available_models() -> list[str]:
     """List the model ids LM Studio currently exposes."""
 
     try:
         return [model.id for model in client.models.list().data]
     except Exception as error:
-        print(f"[RAG QA] Could not list LM Studio models: {error}")
+        logger.warning(f"Could not list LM Studio models at {BASE_URL}: {error}")
         return []
 
 
@@ -125,6 +118,10 @@ def resolve_model(force: bool = False) -> str:
 
         if _resolved_model and not force:
             return _resolved_model
+
+        if _llm_config.get("is_cloud"):
+            _resolved_model = CONFIGURED_MODEL
+            return CONFIGURED_MODEL
 
         models = available_models()
 

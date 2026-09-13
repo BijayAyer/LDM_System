@@ -732,7 +732,7 @@ class VectorStore:
                 # Over-fetch a little so rows that fall outside
                 # the usable range don't shrink the result set.
                 fetch = min(
-                    max(top_k * 2, top_k),
+                    top_k * 2,
                     int(self.index.ntotal),
                 )
 

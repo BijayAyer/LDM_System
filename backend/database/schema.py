@@ -6,6 +6,9 @@ Creates the database schema.
 """
 
 from backend.database.database import get_connection
+from backend.utils import get_logger
+
+logger = get_logger(__name__)
 
 
 def create_tables():
@@ -13,62 +16,73 @@ def create_tables():
     Create all database tables if they do not already exist.
     """
 
-    print("Creating database tables...")
+    logger.info("Creating database tables...")
 
     connection = get_connection()
-    cursor = connection.cursor()
+    try:
+        cursor = connection.cursor()
 
-    # =====================================================
-    # FILES TABLE
-    # =====================================================
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS files (
+        # =====================================================
+        # FILES TABLE
+        # =====================================================
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS files (
 
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
 
-            name TEXT NOT NULL,
+                name TEXT NOT NULL,
 
-            extension TEXT,
+                extension TEXT,
 
-            path TEXT UNIQUE,
+                path TEXT UNIQUE,
 
-            parent TEXT,
+                parent TEXT,
 
-            size INTEGER,
+                size INTEGER,
 
-            created_at TEXT,
+                created_at TEXT,
 
-            modified_at TEXT,
+                modified_at TEXT,
 
-            indexed_at TEXT
-        )
-    """)
+                indexed_at TEXT
+            )
+        """)
 
-    # =====================================================
-    # FOLDERS TABLE
-    # =====================================================
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS folders (
+        # =====================================================
+        # FOLDERS TABLE
+        # =====================================================
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS folders (
 
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
 
-            name TEXT NOT NULL,
+                name TEXT NOT NULL,
 
-            path TEXT UNIQUE,
+                path TEXT UNIQUE,
 
-            parent TEXT,
+                parent TEXT,
 
-            created_at TEXT,
+                created_at TEXT,
 
-            modified_at TEXT,
+                modified_at TEXT,
 
-            indexed_at TEXT
-        )
-    """)
+                indexed_at TEXT
+            )
+        """)
 
-    connection.commit()
-    connection.close()
+        # =====================================================
+        # INDEXES FOR FAST QUERYING
+        # =====================================================
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_files_extension ON files(extension)")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_files_parent ON files(parent)")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_files_name ON files(name)")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_folders_parent ON folders(parent)")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_folders_name ON folders(name)")
 
-    print("Database tables created successfully.")
+        connection.commit()
+    finally:
+        connection.close()
+
+    logger.info("Database tables created successfully.")
 
     

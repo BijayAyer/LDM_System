@@ -278,6 +278,15 @@ def delete_file_tool(file_path: str):
     try:
         result = delete_file(file_path)
 
+        # delete_file returns error message strings on failure
+        if isinstance(result, str) and (
+            result.startswith("File not found") or result.startswith("Failed to delete")
+        ):
+            return {
+                "success": False,
+                "error": result,
+            }
+
         return {
             "success": True,
             "result": result,
@@ -298,6 +307,14 @@ def delete_file_tool(file_path: str):
 def rename_file_tool(old_path: str, new_name: str):
     try:
         result = rename_file(old_path, new_name)
+
+        if isinstance(result, str) and (
+            result.startswith("File not found") or result.startswith("Failed to rename") or result.startswith("Permission") or result.startswith("File already")
+        ):
+            return {
+                "success": False,
+                "error": result,
+            }
 
         return {
             "success": True,
@@ -326,13 +343,13 @@ def move_file_tool(
             destination_folder,
         )
 
-        if result is None:
+        # file_service returns error strings on failure (not None)
+        if isinstance(result, str) and (
+            result.startswith("Source file") or result.startswith("Destination") or result.startswith("Permission") or result.startswith("Failed to") or result.startswith("File already")
+        ):
             return {
                 "success": False,
-                "error": (
-                    "Source file or destination folder "
-                    "does not exist."
-                ),
+                "error": result,
             }
 
         return {
@@ -362,13 +379,13 @@ def copy_file_tool(
             destination_folder,
         )
 
-        if result is None:
+        # file_service returns error strings on failure (not None)
+        if isinstance(result, str) and (
+            result.startswith("Source file") or result.startswith("Destination") or result.startswith("Permission") or result.startswith("Failed to") or result.startswith("File already")
+        ):
             return {
                 "success": False,
-                "error": (
-                    "Source file or destination folder "
-                    "does not exist."
-                ),
+                "error": result,
             }
 
         return {
@@ -754,6 +771,9 @@ def find_duplicate_files_tool():
 def delete_duplicate_files_tool(
     file_paths: list[str],
 ):
+    from backend.services.file_service import delete_file as svc_delete_file
+    from backend.rag.rag_service import rag_service as _rag
+
     deleted = []
     failed = []
 
@@ -762,9 +782,7 @@ def delete_duplicate_files_tool(
         if not file_path:
             continue
 
-        file_path = os.path.abspath(
-            file_path
-        )
+        file_path = os.path.abspath(file_path)
 
         if not os.path.isfile(file_path):
             failed.append(
@@ -775,20 +793,29 @@ def delete_duplicate_files_tool(
             )
             continue
 
-        try:
-            os.remove(file_path)
-            deleted.append(file_path)
+        result = svc_delete_file(file_path)
 
-        except (
-            PermissionError,
-            OSError,
-        ) as e:
+        # svc_delete_file returns an error string on failure
+        if isinstance(result, str) and (
+            result.startswith("File not found")
+            or result.startswith("Failed to")
+            or result.startswith("Permission")
+        ):
             failed.append(
                 {
                     "path": file_path,
-                    "error": str(e),
+                    "error": result,
                 }
             )
+            continue
+
+        # Remove from RAG vector store as well
+        try:
+            _rag.remove_document(file_path)
+        except Exception:
+            pass
+
+        deleted.append(file_path)
 
     return {
         "success": len(failed) == 0,

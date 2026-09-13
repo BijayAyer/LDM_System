@@ -105,18 +105,32 @@ setup_backups() {
 #!/bin/bash
 BACKUP_DIR="/var/backups/ldm-system"
 TIMESTAMP=$(date +%Y%m%d_%H%M%S)
+mkdir -p "$BACKUP_DIR"
 
-# Backup PostgreSQL
-docker-compose exec -T postgres pg_dump -U ldm ldm > \
-    "$BACKUP_DIR/ldm_$TIMESTAMP.sql"
+# Backup SQLite database using sqlite3 safe online backup
+if docker-compose ps app | grep -q "Up"; then
+    echo "Backing up LDM SQLite database..."
+    docker-compose exec -T app python -c "
+import sqlite3, shutil
+src = sqlite3.connect('/app/backend/database/ldm.db')
+dst = sqlite3.connect('/tmp/ldm_backup.db')
+src.backup(dst)
+dst.close()
+src.close()
+"
+    docker-compose cp app:/tmp/ldm_backup.db "$BACKUP_DIR/ldm_db_$TIMESTAMP.sqlite"
+    gzip "$BACKUP_DIR/ldm_db_$TIMESTAMP.sqlite"
 
-# Compress
-gzip "$BACKUP_DIR/ldm_$TIMESTAMP.sql"
+    # Backup RAG vector index and metadata
+    echo "Backing up FAISS vector store and metadata..."
+    docker-compose exec -T app tar -czf /tmp/rag_backup.tar.gz -C /app/backend/rag data
+    docker-compose cp app:/tmp/rag_backup.tar.gz "$BACKUP_DIR/ldm_rag_$TIMESTAMP.tar.gz"
+fi
 
 # Keep only last 30 days
-find "$BACKUP_DIR" -name "ldm_*.sql.gz" -mtime +30 -delete
+find "$BACKUP_DIR" -name "ldm_*" -mtime +30 -delete
 
-echo "Backup completed: ldm_$TIMESTAMP.sql.gz"
+echo "Backup completed: ldm_db_$TIMESTAMP.sqlite.gz & ldm_rag_$TIMESTAMP.tar.gz"
 EOF
 
     sudo chmod +x /usr/local/bin/ldm-backup.sh
@@ -140,24 +154,25 @@ echo "===================="
 echo ""
 
 # API Health
-echo "API:"
-curl -s -k https://localhost/health -H "X-API-Key: $API_KEY" | jq .
+echo "API Health:"
+curl -s -k http://localhost:8000/health | jq . 2>/dev/null || curl -s -k http://localhost:8000/health
 echo ""
 
-# Database Health
-echo "Database:"
-docker-compose exec -T postgres psql -U ldm -d ldm -c "SELECT count(*) FROM files;" 2>/dev/null
+# Application Stats
+echo "Dashboard Stats:"
+curl -s -k http://localhost:8000/dashboard/stats -H "X-API-Key: $API_KEY" | jq . 2>/dev/null || curl -s -k http://localhost:8000/dashboard/stats -H "X-API-Key: $API_KEY"
 echo ""
 
 # Redis Health
-echo "Redis:"
-docker-compose exec -T redis redis-cli ping
+echo "Redis Cache & Limiter:"
+docker-compose exec -T redis redis-cli ping 2>/dev/null || echo "Redis container not active"
 echo ""
 
 # Services Status
-echo "Services:"
+echo "Docker Services:"
 docker-compose ps
 EOF
+
 
     chmod +x health-check.sh
     echo "✓ Health checks configured"

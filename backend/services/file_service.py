@@ -28,6 +28,9 @@ import subprocess
 from pathlib import Path
 
 from backend.database.database import get_connection
+from backend.utils import get_logger
+
+logger = get_logger(__name__)
 from backend.utils import EXCLUDED_DIRECTORIES, EXCLUDED_FILES, get_logger
 from pypdf import PdfReader
 from docx import Document
@@ -227,7 +230,7 @@ def scan_directory(directory_path: str) -> list[dict]:
                 OSError
             ) as e:
 
-                print(
+                logger.warning(
                     f"Could not inspect {full_path}: {e}"
                 )
 
@@ -250,38 +253,41 @@ def count_files(directory_path: str) -> int:
 # OPEN FILE
 # ==========================================================
 
+def _is_headless_environment() -> bool:
+    """Detect if running in a container or headless server without a desktop GUI."""
+    if os.getenv("IS_CONTAINER", "").lower() in ("true", "1") or os.getenv("HEADLESS", "").lower() in ("true", "1"):
+        return True
+    system = platform.system()
+    if system == "Linux" and not os.getenv("DISPLAY") and not os.getenv("WAYLAND_DISPLAY"):
+        return True
+    return False
+
+
 def open_file(file_path: str):
     """
-    Open a file using the operating system's
-    default application.
+    Open a file using the operating system's default application.
+    Gracefully handles headless/container environments.
     """
+    if _is_headless_environment():
+        return "Operating system GUI not available (running in headless/container environment)."
 
     system = platform.system()
 
     try:
-
         if system == "Darwin":
-            subprocess.run(["open", file_path])
-
+            subprocess.run(["open", file_path], check=True)
         elif system == "Windows":
-            subprocess.run(
-                ["start", "", file_path],
-                shell=True
-            )
-
+            subprocess.run(["start", "", file_path], shell=True, check=True)
         elif system == "Linux":
-            subprocess.run(["xdg-open", file_path])
-
+            subprocess.run(["xdg-open", file_path], check=True)
         else:
             return "Unsupported operating system."
 
         return f"Opened:\n{file_path}"
-
+    except subprocess.CalledProcessError as e:
+        return f"Could not launch default application for file: {e}"
     except Exception as e:
-
-        return (
-            f"Failed to open file.\n{e}"
-        )
+        return f"Failed to open file: {e}"
 
 
 # ==========================================================
@@ -290,37 +296,30 @@ def open_file(file_path: str):
 
 def open_folder(folder_path: str):
     """
-    Open a folder using the operating system's
-    file explorer.
+    Open a folder using the operating system's file explorer.
+    Gracefully handles headless/container environments.
     """
+    if _is_headless_environment():
+        return "Operating system GUI not available (running in headless/container environment)."
 
     system = platform.system()
 
     try:
-
         if system == "Darwin":
-            subprocess.run(["open", folder_path])
-
+            subprocess.run(["open", folder_path], check=True)
         elif system == "Windows":
-            subprocess.run(
-                ["explorer", folder_path]
-            )
-
+            subprocess.run(["explorer", folder_path], check=True)
         elif system == "Linux":
-            subprocess.run(
-                ["xdg-open", folder_path]
-            )
-
+            subprocess.run(["xdg-open", folder_path], check=True)
         else:
             return "Unsupported operating system."
 
         return f"Opened folder:\n{folder_path}"
-
+    except subprocess.CalledProcessError as e:
+        return f"Could not open directory in file explorer: {e}"
     except Exception as e:
+        return f"Failed to open folder: {e}"
 
-        return (
-            f"Failed to open folder.\n{e}"
-        )
 
 
 # ==========================================================
@@ -329,38 +328,49 @@ def open_folder(folder_path: str):
 
 def delete_file(file_path: str):
     """
-    Delete a file and remove it from the database.
+    Delete a file from disk, database, and vector store.
     """
-
+    # Safety: enforce containment before any deletion
     try:
+        from backend.security.validation import validate_file_path
+        validate_file_path(file_path)
+    except Exception as e:
+        return f"Access denied: {e}"
 
+    if not os.path.exists(file_path):
+        return f"File not found: {file_path}"
+
+    connection = None
+    try:
+        # Delete file from filesystem first
         os.remove(file_path)
 
+        # File deletion succeeded, now clean up DB record
         connection = get_connection()
         cursor = connection.cursor()
-
         cursor.execute(
-            """
-            DELETE FROM files
-            WHERE path = ?
-            """,
-            (file_path,)
+            "DELETE FROM files WHERE path = ?",
+            (file_path,),
         )
-
         connection.commit()
-        connection.close()
+
+        # Clean up vector store if present
+        try:
+            from backend.rag.vector_store import VectorStore
+            vs = VectorStore()
+            vs.remove_file(file_path)
+        except Exception:
+            pass
 
         return f"Deleted:\n{file_path}"
 
-    except FileNotFoundError:
-
-        return "File not found."
-
+    except PermissionError:
+        return f"Permission denied: cannot delete {file_path}"
     except Exception as e:
-
-        return (
-            f"Failed to delete file.\n{e}"
-        )
+        return f"Failed to delete file: {e}"
+    finally:
+        if connection is not None:
+            connection.close()
 
 
 # ==========================================================
@@ -972,7 +982,7 @@ def find_duplicates(
             OSError
         ) as e:
 
-            print(
+            logger.warning(
                 f"Could not inspect {file_path}: {e}"
             )
 
@@ -1010,7 +1020,7 @@ def find_duplicates(
                 OSError
             ) as e:
 
-                print(
+                logger.warning(
                     f"Could not hash {file_path}: {e}"
                 )
 

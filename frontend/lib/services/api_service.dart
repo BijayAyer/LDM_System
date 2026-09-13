@@ -41,6 +41,23 @@ class ApiService {
     defaultValue: 'http://127.0.0.1:8000',
   );
 
+  /// API key overridable at build time or runtime
+  static String apiKey = const String.fromEnvironment(
+    'LDM_API_KEY',
+    defaultValue: '',
+  );
+
+  Map<String, String> _buildHeaders() {
+    final headers = <String, String>{
+      'Accept': 'application/json',
+      'Content-Type': 'application/json',
+    };
+    if (apiKey.isNotEmpty) {
+      headers['X-API-Key'] = apiKey;
+    }
+    return headers;
+  }
+
   // ==========================================================
   // TIMEOUTS
   //
@@ -119,7 +136,7 @@ class ApiService {
       final response = await http
           .get(
             Uri.parse('$baseUrl$endpoint'),
-            headers: {'Accept': 'application/json'},
+            headers: _buildHeaders(),
           )
           .timeout(budget);
 
@@ -141,11 +158,7 @@ class ApiService {
   }) async {
     final budget = timeout ?? defaultTimeout;
     final uri = Uri.parse('$baseUrl$endpoint');
-
-    final headers = {
-      'Accept': 'application/json',
-      'Content-Type': 'application/json',
-    };
+    final headers = _buildHeaders();
 
     final encodedBody = body == null ? null : jsonEncode(body);
 
@@ -409,7 +422,7 @@ class ApiService {
     return _post(
       '/rag/index',
       body: {
-        if (limit != null) 'limit': limit,
+        if (limit != null) ...{'limit': limit},
         'force': force,
         'prune': prune,
       },

@@ -7,9 +7,11 @@ from threading import Thread
 from collections import defaultdict
 from time import time
 
+import secrets
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request, Depends
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from backend.utils import get_logger, DEFAULT_PAGE_SIZE, RATE_LIMIT_PER_MINUTE
@@ -18,7 +20,12 @@ from backend.agent.tools import (
     find_duplicate_files_tool,
     get_all_duplicate_groups,
 )
-from backend.security.auth import verify_api_key, optional_api_key
+from backend.security.auth import (
+    verify_api_key,
+    optional_api_key,
+    is_auth_required,
+    get_api_key,
+)
 from backend.security.rate_limiting import limiter, rate_limit_exceeded_handler
 from backend.security.validation import (
     validate_file_path,
@@ -310,74 +317,63 @@ _LOOPBACK_ORIGIN_PATTERN = (
     r"^http://(localhost|127\.0\.0\.1)(:\d+)?$"
 )
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origin_regex=_LOOPBACK_ORIGIN_PATTERN,
-    allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*", "X-API-Key"],  # Allow API key header
-)
+_cors_origins_raw = os.getenv("CORS_ORIGINS", "").strip()
+if _cors_origins_raw:
+    _cors_origins = [o.strip() for o in _cors_origins_raw.split(",") if o.strip()]
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=_cors_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*", "X-API-Key"],
+    )
+else:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origin_regex=_LOOPBACK_ORIGIN_PATTERN,
+        allow_credentials=False,
+        allow_methods=["*"],
+        allow_headers=["*", "X-API-Key"],
+    )
+
+
+# ==========================================================
+# AUTHENTICATION MIDDLEWARE
+# ==========================================================
+
+_PUBLIC_PATHS = {"/", "/health", "/docs", "/openapi.json", "/redoc"}
+
+@app.middleware("http")
+async def api_key_auth_middleware(request: Request, call_next):
+    """
+    Global authentication middleware enforcing API Key across all routes
+    except public health and documentation endpoints.
+    """
+    if request.method == "OPTIONS":
+        return await call_next(request)
+
+    if request.url.path in _PUBLIC_PATHS:
+        return await call_next(request)
+
+    if is_auth_required():
+        api_key = request.headers.get("X-API-Key")
+        expected_key = get_api_key()
+        if not api_key or not expected_key or not secrets.compare_digest(api_key, expected_key):
+            return JSONResponse(
+                status_code=401,
+                content={"detail": "Invalid or missing API key"},
+                headers={"WWW-Authenticate": "ApiKey"},
+            )
+
+    return await call_next(request)
 
 
 # ==========================================================
 # RATE LIMITING
 # ==========================================================
-
-class RateLimitMiddleware:
-    """
-    Simple in-memory rate limiter (requests per minute per IP).
-    For production, use Redis-based rate limiting.
-    """
-
-    def __init__(self, app, requests_per_minute: int = RATE_LIMIT_PER_MINUTE):
-        self.app = app
-        self.requests_per_minute = requests_per_minute
-        self.requests: dict[str, list[float]] = defaultdict(list)
-
-    async def __call__(self, scope, receive, send):
-        """ASGI middleware for rate limiting."""
-        if scope["type"] != "http":
-            await self.app(scope, receive, send)
-            return
-
-        # Get client IP
-        client_ip = scope.get("client", ("unknown", 0))[0]
-
-        # Get current time
-        current_time = time()
-
-        # Clean old requests (older than 1 minute)
-        self.requests[client_ip] = [
-            req_time for req_time in self.requests[client_ip]
-            if current_time - req_time < 60
-        ]
-
-        # Check if limit exceeded
-        if len(self.requests[client_ip]) >= self.requests_per_minute:
-            logger.warning(
-                f"Rate limit exceeded for IP {client_ip} "
-                f"({len(self.requests[client_ip])} requests in last minute)"
-            )
-            # Return 429 Too Many Requests
-            await send({
-                "type": "http.response.start",
-                "status": 429,
-                "headers": [[b"content-type", b"application/json"]],
-            })
-            await send({
-                "type": "http.response.body",
-                "body": b'{"success": false, "error": "Rate limit exceeded. Max 60 requests per minute."}',
-            })
-            return
-
-        # Record this request
-        self.requests[client_ip].append(current_time)
-
-        # Process request
-        await self.app(scope, receive, send)
-
-
-app.add_middleware(RateLimitMiddleware, requests_per_minute=RATE_LIMIT_PER_MINUTE)
+# Rate limiting is handled by SlowAPI (registered above).
+# The custom RateLimitMiddleware that was here has been removed
+# to avoid conflicting with SlowAPI's per-endpoint limits.
 
 
 # ==========================================================
@@ -1152,7 +1148,10 @@ def open_file_endpoint(request: FilePathRequest):
 
 
 @app.delete("/files")
-def delete_file_endpoint(request: FilePathRequest):
+def delete_file_endpoint(
+    request: FilePathRequest,
+    _api_key: str = Depends(verify_api_key),
+):
     """
     Deletes a file from disk (and its DB/RAG records via
     delete_file()). Same staleness check as open -- an
@@ -1469,7 +1468,10 @@ def create_folder_endpoint(request: CreateFolderRequest):
 
 
 @app.delete("/folders")
-def delete_folder_endpoint(request: FolderPathRequest):
+def delete_folder_endpoint(
+    request: FolderPathRequest,
+    _api_key: str = Depends(verify_api_key),
+):
 
     # Validate path
     try:

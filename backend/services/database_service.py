@@ -26,37 +26,16 @@ from backend.database.database import get_connection
 # EXCLUDED DIRECTORIES
 # ==========================================================
 
-EXCLUDED_DIRECTORIES = {
-    "LDM_System",
+from backend.utils.config import EXCLUDED_DIRECTORIES as CONFIG_EXCLUDED_DIRECTORIES, EXCLUDED_FILES as CONFIG_EXCLUDED_FILES
 
-    "tf-env",
-    "venv",
-    ".venv",
-    "env",
-    ".env",
+# Ensure consistency with the rest of the app
+EXCLUDED_DIRECTORIES = CONFIG_EXCLUDED_DIRECTORIES.union({
+    "LDM_System", "tf-env", "env", ".env", ".mypy_cache", ".ruff_cache"
+})
 
-    "__pycache__",
-
-    ".git",
-
-    "node_modules",
-
-    ".pytest_cache",
-    ".mypy_cache",
-    ".ruff_cache",
-}
-
-
-# ==========================================================
-# EXCLUDED FILES
-# ==========================================================
-
-EXCLUDED_FILES = {
-    "ldm.db",
-
-    "faiss.index",
-    "metadata.json",
-}
+EXCLUDED_FILES = CONFIG_EXCLUDED_FILES.union({
+    "ldm.db", "faiss.index", "metadata.json"
+})
 
 
 # ==========================================================

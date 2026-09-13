@@ -1,5 +1,4 @@
-"""Rate limiting configuration and utilities for LDM System."""
-
+import os
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
@@ -10,12 +9,26 @@ from backend.utils import get_logger
 
 logger = get_logger(__name__)
 
+# Check for Redis URL in environment for distributed rate limiting
+_redis_url = os.getenv("REDIS_URL", "").strip()
+_storage_uri = _redis_url if _redis_url else "memory://"
+
 # Initialize limiter with key function to identify clients by IP
-limiter = Limiter(
-    key_func=get_remote_address,
-    default_limits=["60/minute"],  # Default: 60 requests per minute
-    storage_uri=None,  # Uses in-memory storage (for production, use Redis)
-)
+try:
+    limiter = Limiter(
+        key_func=get_remote_address,
+        default_limits=["60/minute"],  # Default: 60 requests per minute
+        storage_uri=_storage_uri,
+    )
+    if _redis_url:
+        logger.info(f"Rate limiting configured with Redis storage: {_redis_url}")
+except Exception as e:
+    logger.warning(f"Failed to connect rate limiter to Redis ({e}). Falling back to in-memory.")
+    limiter = Limiter(
+        key_func=get_remote_address,
+        default_limits=["60/minute"],
+        storage_uri="memory://",
+    )
 
 
 async def rate_limit_exceeded_handler(request: Request, exc: RateLimitExceeded):

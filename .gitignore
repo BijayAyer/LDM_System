@@ -10,21 +10,26 @@ wheels/
 htmlcov/
 
 # Virtual environments
-.venv
+.venv/
 venv/
 env/
+test_env/
 
 # IDEs
 .vscode/
 .idea/
+.claude/
 *.swp
 *.swo
 *~
 .DS_Store
 
 # Environment files
+.env
 .env.local
 .env.*.local
+.env.production
+.env.production.template
 
 # Database
 *.db
@@ -40,6 +45,7 @@ Thumbs.db
 .localized
 
 # Build artifacts
+frontend/build/
 *.o
 *.a
 *.so

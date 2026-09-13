@@ -36,49 +36,7 @@ from backend.services.file_service import scan_directory
 from backend.rag.rag_service import rag_service
 
 
-# ==========================================================
-# EXCLUDED DIRECTORIES
-# ==========================================================
-
-EXCLUDED_DIRECTORIES = {
-    # LDM project itself
-    "LDM_System",
-
-    # Python virtual environments
-    "tf-env",
-    "venv",
-    ".venv",
-    "env",
-    ".env",
-
-    # Python/cache directories
-    "__pycache__",
-
-    # Git
-    ".git",
-
-    # Node
-    "node_modules",
-
-    # Common build/cache directories
-    ".pytest_cache",
-    ".mypy_cache",
-    ".ruff_cache",
-}
-
-
-# ==========================================================
-# EXCLUDED FILES
-# ==========================================================
-
-EXCLUDED_FILES = {
-    # LDM database
-    "ldm.db",
-
-    # RAG vector store
-    "faiss.index",
-    "metadata.json",
-}
+from backend.utils.config import EXCLUDED_DIRECTORIES, EXCLUDED_FILES
 
 
 # ==========================================================

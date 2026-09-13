@@ -1,5 +1,3 @@
-version: '3.9'
-
 services:
   # PostgreSQL Database
   postgres:
@@ -47,6 +45,8 @@ services:
       - DATABASE_URL=postgresql://${DB_USER:-ldm}:${DB_PASSWORD:-change-me-in-production}@postgres:5432/${DB_NAME:-ldm}
       - REDIS_URL=redis://redis:6379/0
       - API_KEY=${API_KEY}
+      - IS_CONTAINER=true
+      - SQLITE_DB_PATH=/app/backend/database/ldm.db
       - LM_STUDIO_BASE_URL=${LM_STUDIO_BASE_URL:-http://host.docker.internal:1234/v1}
       - LM_STUDIO_API_KEY=${LM_STUDIO_API_KEY:-lm-studio}
       - MODEL_NAME=${MODEL_NAME:-qwen3-vl-8b-instruct}
@@ -54,6 +54,8 @@ services:
       - RATE_LIMIT_PER_MINUTE=100
     volumes:
       - ./logs:/app/logs
+      - ldm_db_data:/app/backend/database
+      - ldm_rag_data:/app/backend/rag/data
       - ${WATCH_DIR_1:-.}:/data/documents
       - ${WATCH_DIR_2:-.}:/data/downloads
     ports:
@@ -118,6 +120,8 @@ services:
 volumes:
   postgres_data:
   redis_data:
+  ldm_db_data:
+  ldm_rag_data:
   prometheus_data:
   grafana_data:
 

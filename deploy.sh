@@ -55,8 +55,8 @@ MODEL_NAME=qwen3-vl-8b-instruct
 
 # Watched Directories (adjust to your system)
 WATCH_DIRECTORIES=/data/documents,/data/downloads
-WATCH_DIR_1=/Users/bijayayer/Downloads
-WATCH_DIR_2=/Users/bijayayer/Documents
+WATCH_DIR_1=${HOME}/Downloads
+WATCH_DIR_2=${HOME}/Documents
 
 # Grafana
 GRAFANA_PASSWORD=$(python -c "import secrets; print(secrets.token_urlsafe(16))")
